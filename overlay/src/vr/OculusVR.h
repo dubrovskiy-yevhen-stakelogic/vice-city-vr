@@ -141,6 +141,9 @@ bool IsHudPanelOnWrist(int panel);
 bool IsClassicHudWeaponPanelVisible();
 bool IsClassicHudClockVisible();
 void GetWristAmmoColour(uint8 *red, uint8 *green, uint8 *blue);
+// Weapon slot whose ammo wrist panel 3 or 4 shows: -1 for the current weapon,
+// -2 for none.
+int GetWristAmmoSlot(int panel);
 #endif
 bool UseFullStereoSinglePass();
 bool AreTrackedHandsEnabled();
@@ -154,6 +157,8 @@ bool IsTrackedWeaponLaserEnabledForType(int weaponType);
 bool IsTrackedScopeActive();
 bool IsTrackedScopeActiveForHand(int hand);
 int GetTrackedScopeWeaponType();
+// Current magnification while it should be shown inside the optic.
+bool GetTrackedScopeZoomLabel(float *zoom);
 bool ShouldUseTrackedWeapon(int hand);
 bool IsTrackedWeaponTriggerPressed(int hand);
 bool IsTrackedWeaponTriggerJustPressed(int hand);
@@ -219,6 +224,9 @@ void EndTrackedWeaponFire();
 void NotifyTrackedWeaponFired(int hand, int weaponType);
 bool GetActiveTrackedWeaponAim(CVector *source, CVector *direction);
 bool GetActiveTrackedThrowableLaunch(CVector *source, CVector *velocity);
+bool IsPhysicalThrowingEnabled();
+// True once when the physical throw gesture of this hand completes.
+bool ConsumeTrackedThrowRelease(int hand);
 void ReleaseTrackedWeaponAfterUse(int hand, int slot);
 bool GetTrackedHandMatrix(int hand, CMatrix *handMatrix, float *grip = nil, float *trigger = nil);
 bool GetTrackedHandAimRay(int hand, CVector *origin, CVector *direction);
