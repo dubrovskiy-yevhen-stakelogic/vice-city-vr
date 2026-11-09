@@ -1072,11 +1072,16 @@ index 51ef6c0..b829134 100644
  	static char *GetCutsceneName(void) { return ms_cutsceneName; }
  	static void SetCutsceneOffset(const CVector& vec) { ms_cutsceneOffset = vec; }
 diff --git a/src/audio/AudioLogic.cpp b/src/audio/AudioLogic.cpp
-index 7469f57..7fdb4c2 100644
+index 7469f57..60ab5ca 100644
 --- a/src/audio/AudioLogic.cpp
 +++ b/src/audio/AudioLogic.cpp
-@@ -42,6 +42,9 @@
+@@ -40,8 +40,14 @@
+ #include "Bike.h"
+ #include "WindModifiers.h"
  #include "Fluff.h"
++#ifdef GTA_VR_OPENXR
++#include "OculusVR.h"
++#endif
  #include "Script.h"
  #include "Wanted.h"
 +#ifdef GTA_VR_OPENXR
@@ -1085,7 +1090,21 @@ index 7469f57..7fdb4c2 100644
  
  const int channels = ARRAY_SIZE(AudioManager.m_asActiveSamples);
  const int policeChannel = channels + 1;
-@@ -1672,6 +1675,19 @@ cAudioManager::ProcessPlayersVehicleEngine(cVehicleParams& params, CVehicle* veh
+@@ -269,7 +275,13 @@ cAudioManager::ProcessReverb() const
+ float
+ cAudioManager::GetDistanceSquared(const CVector &v) const
+ {
++#ifdef GTA_VR_OPENXR
++	// Volume and range from the same point TranslateEntity hears from.
++	CMatrix listener;
++	const CVector &c = OculusVR::GetAudioListenerMatrix(&listener) ? listener.GetPosition() : TheCamera.GetPosition();
++#else
+ 	const CVector &c = TheCamera.GetPosition();
++#endif
+ 	return sq(v.x - c.x) + sq(v.y - c.y) + sq((v.z - c.z) * 0.2f);
+ }
+ 
+@@ -1672,6 +1684,19 @@ cAudioManager::ProcessPlayersVehicleEngine(cVehicleParams& params, CVehicle* veh
  	} else {
  		accelerateState = Pads[0].GetAccelerate();
  		brakeState = Pads[0].GetBrake();
@@ -1105,7 +1124,7 @@ index 7469f57..7fdb4c2 100644
  	}
  	channelUsed = SampleManager.GetChannelUsedFlag(m_nActiveSamples);
  	if (isMoped) {
-@@ -4524,6 +4540,19 @@ cAudioManager::ProcessPedOneShots(cPedParams &params)
+@@ -4524,6 +4549,19 @@ cAudioManager::ProcessPedOneShots(cPedParams &params)
  			break;
  		case SOUND_WEAPON_SHOT_FIRED:
  			weapon = ped->GetWeapon();
@@ -1125,6 +1144,48 @@ index 7469f57..7fdb4c2 100644
  			if (!weapon)
  				continue;
  			switch (weapon->m_eWeaponType) {
+diff --git a/src/audio/AudioManager.cpp b/src/audio/AudioManager.cpp
+index 2304b4c..5377983 100644
+--- a/src/audio/AudioManager.cpp
++++ b/src/audio/AudioManager.cpp
+@@ -11,6 +11,9 @@
+ #include "Camera.h"
+ #include "World.h"
+ #include "ZoneCull.h"
++#ifdef GTA_VR_OPENXR
++#include "OculusVR.h"
++#endif
+ 
+ cAudioManager AudioManager;
+ 
+@@ -508,6 +511,15 @@ cAudioManager::ComputeVolume(uint8 emittingVolume, float soundIntensity, float d
+ void
+ cAudioManager::TranslateEntity(Const CVector *in, CVector *out) const
+ {
++#ifdef GTA_VR_OPENXR
++	// Hear from the headset instead of the body-aligned game camera, so turning
++	// the head moves sounds around the player.
++	CMatrix listener;
++	if (OculusVR::GetAudioListenerMatrix(&listener)) {
++		*out = MultiplyInverse(listener, *in);
++		return;
++	}
++#endif
+ 	*out = MultiplyInverse(TheCamera.GetMatrix(), *in);
+ }
+ 
+@@ -697,6 +709,11 @@ void
+ cAudioManager::UpdateReflections()
+ {
+ 	CVector camPos = TheCamera.GetPosition();
++#ifdef GTA_VR_OPENXR
++	CMatrix listener;
++	if (OculusVR::GetAudioListenerMatrix(&listener))
++		camPos = listener.GetPosition();
++#endif
+ 	CColPoint colpoint;
+ 	CEntity *ent;
+ 
 diff --git a/src/audio/MusicManager.cpp b/src/audio/MusicManager.cpp
 index 9c6f61f..f2e3cfd 100644
 --- a/src/audio/MusicManager.cpp
@@ -1742,7 +1803,7 @@ index 36f230b..296a7de 100644
  }
  
 diff --git a/src/audio/sampman_oal.cpp b/src/audio/sampman_oal.cpp
-index ae4b1cb..52c9ed1 100644
+index ae4b1cb..5319efa 100644
 --- a/src/audio/sampman_oal.cpp
 +++ b/src/audio/sampman_oal.cpp
 @@ -2,6 +2,10 @@
@@ -1756,7 +1817,17 @@ index ae4b1cb..52c9ed1 100644
  
  #include "eax.h"
  #include "eax-util.h"
-@@ -118,10 +122,240 @@ char _mp3DirectoryPath[MAX_PATH];
+@@ -37,6 +41,9 @@
+ #include "oal/stream.h"
+ 
+ #include "AudioManager.h"
++#ifdef GTA_VR_OPENXR
++#include "OculusVR.h"
++#endif
+ #include "MusicManager.h"
+ #include "Frontend.h"
+ #include "Timer.h"
+@@ -118,10 +125,240 @@ char _mp3DirectoryPath[MAX_PATH];
  CStream    *aStream[MAX_STREAMS];
  uint8      nStreamPan   [MAX_STREAMS];
  uint8      nStreamVolume[MAX_STREAMS];
@@ -1997,7 +2068,94 @@ index ae4b1cb..52c9ed1 100644
  ///////////////////////////////////////////////////////////////
  //	Env		Size	Diffus	Room	RoomHF	RoomLF	DecTm	DcHF	DcLF	Refl	RefDel	Ref Pan				Revb	RevDel		Rev Pan				EchTm	EchDp	ModTm	ModDp	AirAbs	HFRef		LFRef	RRlOff	FLAGS
  EAXLISTENERPROPERTIES StartEAX3 =
-@@ -1055,6 +1289,7 @@ cSampleManager::Initialise(void)
+@@ -266,6 +503,64 @@ release_existing()
+ 	DEV("release_existing()\n");
+ }
+ 
++#ifdef GTA_VR_OPENXR
++// Headphone HRTF lets the player tell sounds in front from sounds behind; the
++// listener follows the headset (cAudioManager::TranslateEntity), so turning
++// the head resolves what is left. The VR setting can change in game.
++static int nVrHrtfGeneration = -1;
++
++static bool
++IsVrHrtfSupported(void)
++{
++	return ALDevice && alcIsExtensionPresent(ALDevice, "ALC_SOFT_HRTF");
++}
++
++// Fills the two attribute slots, or leaves them 0 (the list end) when the
++// driver has no HRTF support.
++static void
++SetVrHrtfAttributes(ALCint *attr)
++{
++	nVrHrtfGeneration = OculusVR::GetAudioHrtfGeneration();
++	if ( !IsVrHrtfSupported() )
++		return;
++	attr[0] = ALC_HRTF_SOFT;
++	attr[1] = OculusVR::IsAudioHrtfEnabled() ? ALC_TRUE : ALC_FALSE;
++}
++
++static void
++LogVrHrtfStatus(void)
++{
++	if ( !IsVrHrtfSupported() ) {
++		debug("OpenAL headphone HRTF not supported\n");
++		return;
++	}
++	ALCint enabled = ALC_FALSE, status = 0;
++	alcGetIntegerv(ALDevice, ALC_HRTF_SOFT, 1, &enabled);
++	alcGetIntegerv(ALDevice, ALC_HRTF_STATUS_SOFT, 1, &status);
++	debug("OpenAL headphone HRTF %s (status %d)\n", enabled ? "on" : "off", status);
++}
++
++static void
++UpdateVrHrtf(void)
++{
++	if ( !ALDevice || nVrHrtfGeneration == OculusVR::GetAudioHrtfGeneration() )
++		return;
++	ALCint attr[] = {ALC_FREQUENCY,MAX_FREQ,
++					ALC_MONO_SOURCES, MAX_STREAMS * 2 + MAXCHANNELS,
++					0, 0,
++					0,
++					};
++	SetVrHrtfAttributes(&attr[4]);
++	if ( !IsVrHrtfSupported() )
++		return;
++	LPALCRESETDEVICESOFT resetDevice = (LPALCRESETDEVICESOFT)alcGetProcAddress(ALDevice, "alcResetDeviceSOFT");
++	if ( resetDevice && resetDevice(ALDevice, attr) )
++		LogVrHrtfStatus();
++	else
++		debug("OpenAL headphone HRTF: device reset failed\n");
++}
++#endif
++
+ static bool
+ set_new_provider(int index)
+ {
+@@ -285,14 +580,21 @@ set_new_provider(int index)
+ 		
+ 		ALCint attr[] = {ALC_FREQUENCY,MAX_FREQ,
+ 						ALC_MONO_SOURCES, MAX_STREAMS * 2 + MAXCHANNELS,
++						0, 0,
+ 						0,
+ 						};
+ 		
+ 		ALDevice  = alcOpenDevice(providers[index].id);
+ 		ASSERT(ALDevice != NULL);
++#ifdef GTA_VR_OPENXR
++		SetVrHrtfAttributes(&attr[4]);
++#endif
+ 		
+ 		ALContext = alcCreateContext(ALDevice, attr);
+ 		ASSERT(ALContext != NULL);
++#ifdef GTA_VR_OPENXR
++		LogVrHrtfStatus();
++#endif
+ 		
+ 		alcMakeContextCurrent(ALContext);
+ 	
+@@ -1055,6 +1357,7 @@ cSampleManager::Initialise(void)
  			aStream[i]       = NULL;
  			nStreamVolume[i] = 100;
  			nStreamPan[i]    = 63;
@@ -2005,7 +2163,7 @@ index ae4b1cb..52c9ed1 100644
  		}
  	}
  	
-@@ -1131,6 +1366,8 @@ cSampleManager::Initialise(void)
+@@ -1131,6 +1434,8 @@ cSampleManager::Initialise(void)
  		
  		_bIsMp3Active = false;
  	}
@@ -2014,7 +2172,7 @@ index ae4b1cb..52c9ed1 100644
  	
  	return true;
  }
-@@ -1138,6 +1375,9 @@ cSampleManager::Initialise(void)
+@@ -1138,6 +1443,9 @@ cSampleManager::Initialise(void)
  void
  cSampleManager::Terminate(void)
  {
@@ -2024,7 +2182,39 @@ index ae4b1cb..52c9ed1 100644
  	for (int32 i = 0; i < MAX_STREAMS; i++)
  	{
  		CStream *stream = aStream[i];
-@@ -1734,93 +1974,100 @@ cSampleManager::StartPreloadedStreamedFile(uint8 nStream)
+@@ -1577,7 +1885,15 @@ cSampleManager::SetChannel3DPosition(uint32 nChannel, float fX, float fY, float
+ 	ASSERT( nChannel != CHANNEL2D );
+ 	ASSERT( nChannel < MAXCHANNELS+MAX2DCHANNELS );
+ 	
++#ifdef GTA_VR_OPENXR
++	// The sources are head relative, and OpenAL takes those in its own listener
++	// space (x right, y up, -z forward) without the listener orientation. The
++	// game's (left, forward, up) maps to (-x, -z, y); stereo only needs x, but
++	// HRTF needs forward and up in the right place.
++	aChannel[nChannel].SetPosition(-fX, fZ, -fY);
++#else
+ 	aChannel[nChannel].SetPosition(-fX, fY, fZ);
++#endif
+ }
+ 
+ void
+@@ -1621,7 +1937,15 @@ cSampleManager::SetChannelPan(uint32 nChannel, uint32 nPan)
+ 	
+ 	if ( nChannel == CHANNEL2D )
+ 	{
++#ifdef GTA_VR_OPENXR
++		// CChannel::SetPan puts the centre at +z, which is behind the head in
++		// OpenAL's listener space; HRTF would play front-end sounds, speech
++		// and the player's engine from behind. Keep the pan on the front arc.
++		float x = (int32(nPan) - 63) / 64.0f;
++		aChannel[nChannel].SetPosition(x, 0.0f, -Sqrt(1.0f - SQR(x)));
++#else
+ 		aChannel[nChannel].SetPan(nPan);
++#endif
+ 	}
+ }
+ 
+@@ -1734,93 +2058,100 @@ cSampleManager::StartPreloadedStreamedFile(uint8 nStream)
  bool
  cSampleManager::StartStreamedFile(uint32 nFile, uint32 nPos, uint8 nStream)
  {
@@ -2121,11 +2311,11 @@ index ae4b1cb..52c9ed1 100644
 +						aStream[nStream] = NULL;
  					}
 +					return false;
-+
-+				} else {
  
 -					if (mp3->pLinkPath != NULL)
 -						aStream[nStream] = new CStream(mp3->pLinkPath, ALStreamSources[nStream], ALStreamBuffers[nStream], IsThisTrackAt16KHz(nFile) ? 16000 : 32000);
++				} else {
++
 +					if (e->pLinkPath != NULL)
 +						aStream[nStream] = new CStream(e->pLinkPath, ALStreamSources[nStream], ALStreamBuffers[nStream], IsThisTrackAt16KHz(nFile) ? 16000 : 32000);
  					else {
@@ -2181,7 +2371,7 @@ index ae4b1cb..52c9ed1 100644
  
  						aStream[nStream] = stream;
  
-@@ -1837,63 +2084,67 @@ cSampleManager::StartStreamedFile(uint32 nFile, uint32 nPos, uint8 nStream)
+@@ -1837,63 +2168,67 @@ cSampleManager::StartStreamedFile(uint32 nFile, uint32 nPos, uint8 nStream)
  							delete stream;
  							aStream[nStream] = NULL;
  						}
@@ -2219,9 +2409,9 @@ index ae4b1cb..52c9ed1 100644
  				}
 -				
 -				_bIsMp3Active = false;
- 
--			} while(++i < nNumMP3s);
 -
+-			} while(++i < nNumMP3s);
+ 
 -			position = 0;
 -			nFile = 0;
 +			}
@@ -2284,7 +2474,7 @@ index ae4b1cb..52c9ed1 100644
  	return false;
  }
  
-@@ -1902,11 +2153,17 @@ cSampleManager::StopStreamedFile(uint8 nStream)
+@@ -1902,11 +2237,17 @@ cSampleManager::StopStreamedFile(uint8 nStream)
  {
  	ASSERT( nStream < MAX_STREAMS );
  
@@ -2303,7 +2493,7 @@ index ae4b1cb..52c9ed1 100644
  		aStream[nStream] = NULL;
  
  		if ( nStream == 0 )
-@@ -1918,6 +2175,9 @@ int32
+@@ -1918,6 +2259,9 @@ int32
  cSampleManager::GetStreamedFilePosition(uint8 nStream)
  {
  	ASSERT( nStream < MAX_STREAMS );
@@ -2313,7 +2503,7 @@ index ae4b1cb..52c9ed1 100644
  	
  	CStream *stream = aStream[nStream];
  	
-@@ -1961,6 +2221,7 @@ cSampleManager::SetStreamedVolumeAndPan(uint8 nVolume, uint8 nPan, uint8 nEffect
+@@ -1961,6 +2305,7 @@ cSampleManager::SetStreamedVolumeAndPan(uint8 nVolume, uint8 nPan, uint8 nEffect
  		
  	nStreamVolume[nStream] = nVolume;
  	nStreamPan   [nStream] = nPan;
@@ -2321,7 +2511,7 @@ index ae4b1cb..52c9ed1 100644
  	
  	CStream *stream = aStream[nStream];
  	
-@@ -1991,6 +2252,12 @@ bool
+@@ -1991,6 +2336,12 @@ bool
  cSampleManager::IsStreamPlaying(uint8 nStream)
  {
  	ASSERT( nStream < MAX_STREAMS );
@@ -2334,10 +2524,13 @@ index ae4b1cb..52c9ed1 100644
  	
  	CStream *stream = aStream[nStream];
  	
-@@ -2006,6 +2273,26 @@ cSampleManager::IsStreamPlaying(uint8 nStream)
+@@ -2006,6 +2357,29 @@ cSampleManager::IsStreamPlaying(uint8 nStream)
  void
  cSampleManager::Service(void)
  {
++#ifdef GTA_VR_OPENXR
++	UpdateVrHrtf();
++#endif
 +	int32 loopCount = 1;
 +	CStream *preparedRadio = AsyncRadioLoader.TakeCompleted(loopCount);
 +	if ( preparedRadio )
@@ -8155,7 +8348,7 @@ index 6d30a65..fb33110 100644
  
  #ifndef EXTENDED_COLOURFILTER
 diff --git a/src/core/main.cpp b/src/core/main.cpp
-index a38fe72..99a023a 100644
+index a38fe72..db34e00 100644
 --- a/src/core/main.cpp
 +++ b/src/core/main.cpp
 @@ -23,6 +23,7 @@
@@ -9672,7 +9865,7 @@ index a38fe72..99a023a 100644
  	CShadows::RenderStaticShadows();
  	CShadows::RenderStoredShadows();
  	CSkidmarks::Render();
-@@ -1396,11 +2816,624 @@ RenderEffects(void)
+@@ -1396,11 +2816,651 @@ RenderEffects(void)
  	CPacManPickups::Render();
  	CWeaponEffects::Render();
  	CPointLights::RenderFogEffect();
@@ -9687,9 +9880,9 @@ index a38fe72..99a023a 100644
 +#ifdef RW_D3D12
 +	rw::d3d12::setWorldRenderStage(rw::d3d12::WORLD_STAGE_EFFECTS);
 +#endif
- 	POP_RENDERGROUP();
- }
- 
++	POP_RENDERGROUP();
++}
++
 +#ifdef GTA_VR_OCULUS
 +struct VrDebugGlyph
 +{
@@ -9822,6 +10015,28 @@ index a38fe72..99a023a 100644
 +		CPickups::RenderPickUpText();
 +		MusicManager.DisplayRadioStationName();
 +	}
++	float trackedScopeZoom;
++	if(trackedScope && OculusVR::GetTrackedScopeZoomLabel(&trackedScopeZoom)){
++		// Briefly show the optic's magnification near the bottom of the lens.
++		// It is flushed on its own because the glyphs CHud and the message
++		// systems queue during a tracked-scope frame stay unflushed.
++		char text[16];
++		wchar label[16];
++		sprintf(text, "%.1fx", trackedScopeZoom);
++		AsciiToUnicode(text, label);
++		CFont::SetPropOn();
++		CFont::SetBackgroundOff();
++		CFont::SetScale(SCREEN_SCALE_X(0.8f), SCREEN_SCALE_Y(1.2f));
++		CFont::SetCentreOn();
++		CFont::SetCentreSize(SCREEN_WIDTH);
++		CFont::SetFontStyle(FONT_HEADING);
++		CFont::SetDropShadowPosition(2);
++		CFont::SetDropColor(CRGBA(0, 0, 0, 255));
++		CFont::SetColor(CRGBA(170, 255, 170, 255));
++		CFont::PrintString(SCREEN_WIDTH/2.0f,
++			SCREEN_HEIGHT/2.0f+SCREEN_SCALE_Y(150.0f), label);
++		CFont::DrawFonts();
++	}
 +	CHud::Draw();
 +	CSpecialFX::Render2DFXs();
 +	if(trackedScope){
@@ -9845,12 +10060,17 @@ index a38fe72..99a023a 100644
 +		CHud::DrawAfterFade();
 +		CFont::DrawFonts();
 +	}
++	// Keep the left edge, already inside the mask, black after everything
++	// else; the layer that darkens the other eye samples it.
++	if(trackedScope && trackedScopeWeapon != WEAPONTYPE_CAMERA)
++		CSprite2d::DrawRect(CRect(0.0f, 0.0f, 16.0f, SCREEN_HEIGHT),
++			CRGBA(0, 0, 0, 255));
 +	#ifdef RW_GL3
 +	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 +	#endif
-+	POP_RENDERGROUP();
-+}
-+
+ 	POP_RENDERGROUP();
+ }
+ 
 +static void
 +RotateVrVehicleCameraBasisToYaw(CVector &forward, CVector &up, float targetYaw)
 +{
@@ -10297,7 +10517,7 @@ index a38fe72..99a023a 100644
  void
  Render2dStuff(void)
  {
-@@ -1411,9 +3444,14 @@ Render2dStuff(void)
+@@ -1411,9 +3471,14 @@ Render2dStuff(void)
  	RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)rwBLENDSRCALPHA);
  	RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)rwBLENDINVSRCALPHA);
  	RwRenderStateSet(rwRENDERSTATECULLMODE, (void*)rwCULLMODECULLNONE);
@@ -10313,7 +10533,7 @@ index a38fe72..99a023a 100644
  
  	if(TheCamera.m_WideScreenOn
  #ifdef CUTSCENE_BORDERS_SWITCH
-@@ -1453,21 +3491,92 @@ Render2dStuff(void)
+@@ -1453,21 +3518,92 @@ Render2dStuff(void)
  		CSprite2d::DrawRect(CRect(SCREEN_WIDTH / 2 + SCREEN_SCALE_X(210), 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), black);
  	}
  
@@ -10415,7 +10635,7 @@ index a38fe72..99a023a 100644
  	CFont::DrawFonts();
  #ifndef MASTER
  	COcclusion::Render();
-@@ -1505,7 +3614,14 @@ Render2dStuffAfterFade(void)
+@@ -1505,7 +3641,14 @@ Render2dStuffAfterFade(void)
  #ifdef MOBILE_IMPROVEMENTS
  	if (CDraw::FadeValue != 0)
  #endif
@@ -10431,7 +10651,7 @@ index a38fe72..99a023a 100644
  	CFont::DrawFonts();
  	CCredits::Render();
  	POP_RENDERGROUP();
-@@ -1515,39 +3631,77 @@ void
+@@ -1515,39 +3658,77 @@ void
  Idle(void *arg)
  {
  	CTimer::Update();
@@ -10510,7 +10730,7 @@ index a38fe72..99a023a 100644
  
  	PUSH_MEMID(MEMID_RENDER);
  
-@@ -1562,6 +3716,12 @@ Idle(void *arg)
+@@ -1562,6 +3743,12 @@ Idle(void *arg)
  #endif
  
  		tbStartTimer(0, "CnstrRenderList");
@@ -10523,7 +10743,7 @@ index a38fe72..99a023a 100644
  #ifdef PC_WATER
  		CWaterLevel::PreCalcWaterGeometry();
  #endif
-@@ -1572,12 +3732,43 @@ Idle(void *arg)
+@@ -1572,12 +3759,43 @@ Idle(void *arg)
  		}
  #endif
  		CRenderer::ConstructRenderList();
@@ -10567,7 +10787,7 @@ index a38fe72..99a023a 100644
  #ifdef FIX_BUGS
  		RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE); // TODO: temp? this fixes OpenGL render but there should be a better place for this
  		// This has to be done BEFORE RwCameraBeginUpdate
-@@ -1585,7 +3776,16 @@ Idle(void *arg)
+@@ -1585,7 +3803,16 @@ Idle(void *arg)
  		RwCameraSetFogDistance(Scene.camera, CTimeCycle::GetFogStart());
  #endif
  
@@ -10585,7 +10805,7 @@ index a38fe72..99a023a 100644
  			if(!DoRWStuffStartOfFrame_Horizon(255, 255, 255, 255, 255, 255, 255))
  				goto popret;
  		}else{
-@@ -1596,6 +3796,9 @@ Idle(void *arg)
+@@ -1596,6 +3823,9 @@ Idle(void *arg)
  		}
  
  		DefinedState();
@@ -10595,7 +10815,7 @@ index a38fe72..99a023a 100644
  
  #ifndef FIX_BUGS
  		RwCameraSetFarClipPlane(Scene.camera, CTimeCycle::GetFarClip());
-@@ -1603,34 +3806,75 @@ Idle(void *arg)
+@@ -1603,34 +3833,75 @@ Idle(void *arg)
  #endif
  
  		tbStartTimer(0, "RenderScene");
@@ -10679,7 +10899,7 @@ index a38fe72..99a023a 100644
  		CDraw::CalculateAspectRatio();
  #ifdef ASPECT_RATIO_SCALE
  		CameraSize(Scene.camera, nil, SCREEN_VIEWWINDOW, SCREEN_ASPECT_RATIO);
-@@ -1644,6 +3888,9 @@ Idle(void *arg)
+@@ -1644,6 +3915,9 @@ Idle(void *arg)
  	}
  
  	tbStartTimer(0, "RenderMenus");
@@ -10689,7 +10909,7 @@ index a38fe72..99a023a 100644
  	RenderMenus();
  	tbEndTimer("RenderMenus");
  
-@@ -1667,15 +3914,35 @@ Idle(void *arg)
+@@ -1667,15 +3941,35 @@ Idle(void *arg)
  	if (gbShowTimebars)
  		tbDisplay();
  
@@ -14265,7 +14485,7 @@ index 3409a05..ccc08bc 100644
 \ No newline at end of file
 +}
 diff --git a/src/render/Hud.cpp b/src/render/Hud.cpp
-index 9150391..39bd474 100644
+index 9150391..9d9ec09 100644
 --- a/src/render/Hud.cpp
 +++ b/src/render/Hud.cpp
 @@ -25,6 +25,9 @@
@@ -14278,7 +14498,7 @@ index 9150391..39bd474 100644
  
  #if defined(FIX_BUGS)
  	#define SCREEN_SCALE_X_FIX(a) SCREEN_SCALE_X(a)
-@@ -210,6 +213,329 @@ RwTexture *gpLaserSightTex;
+@@ -210,6 +213,336 @@ RwTexture *gpLaserSightTex;
  RwTexture *gpLaserDotTex;
  RwTexture *gpViewFinderTex;
  
@@ -14505,7 +14725,7 @@ index 9150391..39bd474 100644
 +bool GetVrWristHudPanelRect(int panel, float *left, float *top,
 +	float *width, float *height)
 +{
-+	if(!left || !top || !width || !height || panel < 0 || panel > 3)
++	if(!left || !top || !width || !height || panel < 0 || panel > 4)
 +		return false;
 +	switch(panel){
 +	case 0:
@@ -14521,8 +14741,9 @@ index 9150391..39bd474 100644
 +		*height = SCREEN_SCALE_Y(84.0f);
 +		break;
 +	default:
++		// Clock, ammo, and the ammo panel of the other wrist below it.
 +		*left = SCREEN_SCALE_X(panel == 2 ? 8.0f : 144.0f);
-+		*top = SCREEN_SCALE_Y(4.0f);
++		*top = SCREEN_SCALE_Y(panel == 4 ? 50.0f : 4.0f);
 +		*width = SCREEN_SCALE_X(120.0f);
 +		*height = SCREEN_SCALE_Y(40.0f);
 +		break;
@@ -14584,8 +14805,14 @@ index 9150391..39bd474 100644
 +		snprintf(text, sizeof(text), "%02d:%02d", CClock::GetHours(), CClock::GetMinutes());
 +		DrawWristNumber(2, text, CLOCK_COLOR);
 +	}
-+	if(mask & 8u){
-+		CWeapon *weapon = FindPlayerPed()->GetWeapon();
++	for(int panel = 3; panel <= 4; panel++){
++		if(!(mask & (1u << panel)))
++			continue;
++		const int slot = OculusVR::GetWristAmmoSlot(panel);
++		if(slot == -2)
++			continue;
++		CWeapon *weapon = slot >= 0 ? &FindPlayerPed()->GetWeapon(slot) :
++			FindPlayerPed()->GetWeapon();
 +		CWeaponInfo *info = weapon ? CWeaponInfo::GetWeaponInfo(weapon->m_eWeaponType) : nil;
 +		if(info && info->m_nWeaponSlot > 1 && weapon->m_eWeaponType != WEAPONTYPE_DETONATOR &&
 +		   !CDarkel::FrenzyOnGoing()){
@@ -14599,7 +14826,7 @@ index 9150391..39bd474 100644
 +			}
 +			uint8 red, green, blue;
 +			OculusVR::GetWristAmmoColour(&red, &green, &blue);
-+			DrawWristNumber(3, text, CRGBA(red, green, blue, 255));
++			DrawWristNumber(panel, text, CRGBA(red, green, blue, 255));
 +		}
 +	}
 +}
@@ -14608,7 +14835,7 @@ index 9150391..39bd474 100644
  void CHud::Draw()
  {
  	RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void*)rwFILTERNEAREST);
-@@ -223,14 +549,23 @@ void CHud::Draw()
+@@ -223,14 +556,23 @@ void CHud::Draw()
  	if (CReplay::IsPlayingBack())
  		return;
  
@@ -14634,7 +14861,7 @@ index 9150391..39bd474 100644
  		int32 Mode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
  
  		if ((Mode == CCam::MODE_SNIPER || Mode == CCam::MODE_ROCKETLAUNCHER || Mode == CCam::MODE_M16_1STPERSON || Mode == CCam::MODE_HELICANNON_1STPERSON || Mode == CCam::MODE_CAMERA)
-@@ -252,6 +587,19 @@ void CHud::Draw()
+@@ -252,6 +594,19 @@ void CHud::Draw()
  				}
  			}
  		}
@@ -14654,7 +14881,7 @@ index 9150391..39bd474 100644
  
  		if (DrawCrossHair || DrawCrossHairPC) {
  			RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-@@ -307,15 +655,52 @@ void CHud::Draw()
+@@ -307,15 +662,52 @@ void CHud::Draw()
  					Sprites[HUD_SITEM16].Draw(CRect(rect), CRGBA(255, 255, 255, 255),
  						0.0f, 0.0f,  1.0f, 0.0f,  0.0f, 1.0f,  1.0f, 1.0f);
  				}
@@ -14713,7 +14940,7 @@ index 9150391..39bd474 100644
  					RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)FALSE);
  					RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void*)TRUE);
  				}
-@@ -324,10 +709,10 @@ void CHud::Draw()
+@@ -324,10 +716,10 @@ void CHud::Draw()
  					float xOffset = SCREEN_SCALE_X(210.0f);
  					float yOffset = SCREEN_SCALE_Y(210.0f);
  
@@ -14726,7 +14953,7 @@ index 9150391..39bd474 100644
  						sprite = HUD_VIEWFINDER;
  						CrossHairHidesHud = true;
  						xOffset = SCREEN_SCALE_X(256.0f);
-@@ -362,9 +747,25 @@ void CHud::Draw()
+@@ -362,9 +754,25 @@ void CHud::Draw()
  					Sprites[sprite].Draw(CRect(rect), CRGBA(255, 255, 255, 255),
  						0.99f, 0.99f,  0.01f, 0.99f,  0.99f, 0.01f,  0.01f, 0.01f);
  
@@ -14753,7 +14980,7 @@ index 9150391..39bd474 100644
  						RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void*)FALSE);
  						RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)TRUE);
  						RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void*)FALSE);
-@@ -403,38 +804,13 @@ void CHud::Draw()
+@@ -403,38 +811,13 @@ void CHud::Draw()
  		*/
  
  		wchar sPrint[16];
@@ -14796,7 +15023,7 @@ index 9150391..39bd474 100644
  
  		/*
  			DrawAmmo
-@@ -474,7 +850,11 @@ void CHud::Draw()
+@@ -474,7 +857,11 @@ void CHud::Draw()
  				DrawWeaponIcon
  			*/
  
@@ -14809,7 +15036,7 @@ index 9150391..39bd474 100644
  				if (weaponInfo->m_nModelId <= 0) {
  					RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void*)rwFILTERLINEAR);
  					if (FrontEndMenuManager.m_PrefsShowHud)
-@@ -525,7 +905,11 @@ void CHud::Draw()
+@@ -525,7 +912,11 @@ void CHud::Draw()
  				CFont::SetDropShadowPosition(0);
  				CFont::SetFontStyle(FONT_STANDARD);
  
@@ -14822,7 +15049,7 @@ index 9150391..39bd474 100644
  					CFont::SetDropShadowPosition(2);
  					CFont::SetDropColor(CRGBA(0, 0, 0, alpha));
  					AMMO_COLOR.a = alpha;
-@@ -537,128 +921,6 @@ void CHud::Draw()
+@@ -537,128 +928,6 @@ void CHud::Draw()
  			}
  		}
  
@@ -14951,7 +15178,7 @@ index 9150391..39bd474 100644
  		static int32 nMediaLevelCounter = 0;
  		if (CStats::ShowChaseStatOnScreen != 0) {
  			float fCurAttentionLevel = CWorld::Players[CWorld::PlayerInFocus].m_fMediaAttention;
-@@ -914,7 +1176,11 @@ void CHud::Draw()
+@@ -914,7 +1183,11 @@ void CHud::Draw()
  		/*
  			DrawClock
  		*/
@@ -14964,7 +15191,7 @@ index 9150391..39bd474 100644
  			CFont::SetJustifyOff();
  			CFont::SetCentreOff();
  			CFont::SetBackgroundOff();
-@@ -1056,24 +1322,10 @@ void CHud::Draw()
+@@ -1056,24 +1329,10 @@ void CHud::Draw()
  		if (FrontEndMenuManager.m_PrefsRadarMode != 2 &&
  			!m_HideRadar && (m_ItemToFlash == ITEM_RADAR && CTimer::GetFrameCounter() & 8 || m_ItemToFlash != ITEM_RADAR)) {
  
