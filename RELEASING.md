@@ -109,6 +109,10 @@ frontend textures (`models/*.txd`) from there; without them the menus show no
 text (issue #16). A development folder that already holds these files hides
 the omission, so test the extracted ZIP over an untouched game copy.
 
+Also include `SETUP_RUNTIME_LINUX.sh` beside `reVC.exe`,
+`tools/dlss/install-runtime-linux.py` next to `packages.json`, and
+`docs/LINUX.md`. Keep the shell script's LF line endings and executable bit.
+
 ## 5. Publish from clean history
 
 
