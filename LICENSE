@@ -1,25 +1,127 @@
-MIT License
+Vice City VR Non-Commercial License
+Version 1.0, December 5, 2026
 
-Copyright (c) 2026 the Vice City VR contributors
+Copyright (c) 2026 Yevhen Dubrovskyi and the Vice City VR contributors.
+All rights not expressly granted below are reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Original project: https://github.com/dubrovskiy-yevhen-stakelogic/vice-city-vr
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+In short: you may use, modify and share Vice City VR for free, but only with
+visible credit to the original author, and never for money - no sales, no
+paid or early-access builds and no donations.
 
-This license applies only to original Vice City VR contributions. It does not
-relicense patch context copied from upstream reVC, the upstream reVC project,
-third-party components, game data, or utilities carrying a separate notice.
+1. Scope
+
+This license covers the original Vice City VR contributions in this
+repository: VR and renderer code, patches, build and release tools,
+documentation and project-created assets (together, the "Software"). It does
+not cover patch context copied from upstream reVC, the upstream reVC
+project, the librw snapshot, other third-party components, game data, or
+utilities that carry their own notice. Third-party components keep the
+licenses identified in NOTICE.md and THIRD_PARTY_NOTICES.md and alongside
+those files.
+
+A "Derivative Work" is any modified version, fork, port, translation or
+extension of the Software, and any work that includes a substantial part of
+it.
+
+2. What you may do
+
+You may use, study, copy, modify, build and share the Software and
+Derivative Works free of charge, for non-commercial purposes only, and only
+if you follow sections 3 and 4.
+
+3. Attribution is required
+
+a) Keep this LICENSE file unchanged, together with NOTICE.md and
+   THIRD_PARTY_NOTICES.md, in every copy of the Software and of every
+   Derivative Work, in source and in binary form.
+
+b) Every public copy or Derivative Work, and every place where one is
+   offered, shown or promoted (for example a repository, release or download
+   page, website, store listing, social media account, post, video, stream,
+   Discord or Telegram server, Instagram, TikTok, YouTube or Reddit
+   community), must state clearly and visibly, in the description or in the
+   post itself:
+
+     "Based on Vice City VR by Yevhen Dubrovskyi - https://github.com/dubrovskiy-yevhen-stakelogic/vice-city-vr"
+
+c) A Derivative Work must also say that it is a modified version and is not
+   the original project. The credit to the original author must be at least
+   as prominent as any credit to the person who made the modifications.
+
+d) You must not present yourself or anyone else as the author or creator of
+   the Software, and you must not suggest that the original author made,
+   approves or supports your Derivative Work.
+
+4. No commercial use
+
+You must not use the Software or any Derivative Work for any commercial
+purpose. Commercial purposes include, without limitation:
+
+a) selling, renting or licensing it, or charging money for downloads,
+   builds, installation, setup help or support;
+
+b) putting the Software, a Derivative Work, or any build, feature, update,
+   early access or download link behind a payment, subscription, paid
+   membership, paywall, paid Discord role, or a Patreon, Boosty, Ko-fi, Buy
+   Me a Coffee or similar tier;
+
+c) asking for or accepting donations, tips, crowdfunding, sponsorships or
+   any other payment for, or in connection with, the Software or a
+   Derivative Work, including its development, porting, modification or
+   distribution. This includes donation links, payment details or payment
+   requests on any repository, page, account, post, video, stream or
+   community that distributes a Derivative Work or presents its development;
+
+d) bundling the Software or a Derivative Work with a paid product or
+   service, or using it to advertise one;
+
+e) distributing it through ad-supported or pay-per-download links, such as
+   link shorteners with ads or paid file hosting.
+
+Players may record, stream and review themselves playing the Software or a
+Derivative Work, including on channels that earn ordinary platform revenue,
+as long as they do not sell or paywall copies, do not collect payment or
+donations for copies or for development, and follow section 3 when they
+share a Derivative Work.
+
+Any commercial use requires prior written permission from Yevhen Dubrovskyi.
+Contact the author through the original project page.
+
+5. Earlier versions and contributions
+
+Versions of the Software published before December 5, 2026 were distributed
+under the MIT License. Starting with the version published on that date,
+this license replaces the MIT License and applies to that version, every
+later version and every Derivative Work of them. Code that other
+contributors submitted under the MIT License before that date keeps that
+license for those contributions alone; the Software as a whole is
+distributed under this license.
+
+By submitting a contribution to the original project, you agree that it may
+be distributed as part of the Software under this license.
+
+6. Termination
+
+If you break any term of this license, your rights under it end
+automatically and immediately. They can be restored only by written
+permission from Yevhen Dubrovskyi. Copies and Derivative Works distributed
+in breach of this license are unlicensed copies and may be reported for
+removal.
+
+7. No affiliation
+
+Grand Theft Auto, Grand Theft Auto: Vice City and related names and assets
+are the property of their respective owners. This project is not affiliated
+with or endorsed by Rockstar Games or Take-Two Interactive. This license
+grants no rights to any game, game data, trademark or name.
+
+8. No warranty
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+AUTHOR OR CONTRIBUTORS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

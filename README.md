@@ -1,5 +1,10 @@
 # Vice City VR patch-only source kit
 
+> **Vice City VR is a free, non-commercial mod by Yevhen Dubrovskyi.**
+> Forks and modified versions must credit the original author and link to
+> https://github.com/dubrovskiy-yevhen-stakelogic/vice-city-vr, and must not be sold, paywalled or used to collect
+> donations. See [License](#license).
+
 Player guides: [Control map](docs/CONTROL_MAP.md) |
 [Quest / PCVR save transfer](docs/SAVE_TRANSFER.md).
 
@@ -188,3 +193,21 @@ any locally modified files used for hardware experiments, are not included.
 All manifest paths use forward slashes. Additions belong in the overlay, not in
 the patch. Empty manifest arrays or hashes that do not match the release files
 are rejected by the audit and assembler.
+
+## License
+
+Copyright (c) 2026 Yevhen Dubrovskyi. Vice City VR is distributed under the
+[Vice City VR Non-Commercial License](LICENSE). In short:
+
+- You may use, modify and share it, and your own versions of it, for free.
+- Every copy, fork, modified version, post, video or community page that
+  shares or promotes it must credit **Yevhen Dubrovskyi** and link to
+  https://github.com/dubrovskiy-yevhen-stakelogic/vice-city-vr.
+- No commercial use: no selling, no paid or early-access builds, no Patreon,
+  Boosty or similar tiers, and no donations collected for this mod or for any
+  version based on it.
+
+Commercial use requires written permission from the author.
+
+Third-party components keep their own licenses, see [NOTICE.md](NOTICE.md) and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
